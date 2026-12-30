@@ -1,0 +1,16 @@
+{
+  "name": "tela-canja",
+  "version": "2.2.0",
+  "description": "Tela Canja - transmissão de tela com som entre amigos",
+  "main": "app/main.js",
+  "devDependencies": {
+    "@electron/asar": "^4.3.4",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "electron": "^45.8.3",
+    "peer": "^1.0.2",
+    "resedit": "^3.1.1"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.5"
+  }
+}

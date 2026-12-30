@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com http://127.0.0.1:* ws://127.0.0.1:*">
+<title>Tela Canja</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-olho" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-olho-fechado" viewBox="0 0 24 24"><path d="M3 10c2 3 5.200 4.800 9 4.800s7-1.800 9-4.800M12 14.800V18M6.800 13.500L5 16.300M17.200 13.500l1.800 2.800"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8.500" y="8.500" width="11.500" height="11.500" rx="3"/><path d="M15.500 5.500A2.500 2.500 0 0 0 13 4H6.500A2.500 2.500 0 0 0 4 6.500V13a2.500 2.500 0 0 0 1.500 2.500"/></symbol>
+  <symbol id="i-trocar" viewBox="0 0 24 24"><path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/></symbol>
+  <symbol id="i-ajuste" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.600"/><circle cx="8" cy="16" r="2.600"/></symbol>
+  <symbol id="i-tela" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M9 21h6M12 13V8m-2.5 2.3L12 8l2.5 2.3"/></symbol>
+  <symbol id="i-parar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M9 21h6M10 8.5l4 4m0-4l-4 4"/></symbol>
+  <symbol id="i-sair" viewBox="0 0 24 24"><path d="M10 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h3M15 8l4 4-4 4M19 12H9"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/></symbol>
+  <symbol id="i-som" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM16 9.500a4 4 0 0 1 0 5M18.500 7a8 8 0 0 1 0 10"/></symbol>
+  <symbol id="i-mudo" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM16 10l4 4m0-4l-4 4"/></symbol>
+  <symbol id="i-cheia" viewBox="0 0 24 24"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<div class="barra"><img src="icone.png" alt="" width="18" height="18"><span>Tela Canja</span></div>
+
+<section id="acesso" class="acesso" hidden>
+  <form id="formAcesso" class="cartao">
+    <img src="icone.png" alt="" width="64" height="64">
+    <h1 id="tituloAcesso">Crie sua conta</h1>
+    <p id="textoAcesso"></p>
+    <label>Nome<input id="nome" maxlength="24" autocomplete="off" spellcheck="false" required></label>
+    <label>Senha<input id="senha" type="password" autocomplete="off" required></label>
+    <p id="erroAcesso" class="erro" role="alert"></p>
+    <button class="principal" id="botaoAcesso">Criar conta</button>
+    <button type="button" class="texto" id="trocarAcesso"></button>
+  </form>
+</section>
+
+<div id="app" class="app" hidden>
+  <aside>
+    <section class="sala" aria-labelledby="tituloSala">
+      <div class="linhaSala"><h2 id="tituloSala">Código da sala</h2><button class="icone" id="olho"><svg><use href="#i-olho"/></svg></button></div>
+      <button id="codigo" class="codigo" title="Copiar código"><span id="textoCodigo">...</span><svg><use href="#i-copiar"/></svg></button>
+      <button class="suave" id="abrirEntrar">Entrar com um código</button>
+    </section>
+    <h2>Amigos</h2>
+    <ul id="amigos"></ul>
+    <p id="semAmigos" class="vazio">Quem entrar com você pelo convite aparece aqui.</p>
+    <div class="eu">
+      <button class="perfil" id="abrirPerfil" title="Editar perfil"><span class="avatar" id="meuAvatar"></span>
+      <span class="quem"><strong id="meuNome"></strong><small id="situacao" role="status"></small></span></button>
+      <button class="icone" id="sairConta" title="Sair da conta" aria-label="Sair da conta"><svg><use href="#i-sair"/></svg></button>
+    </div>
+  </aside>
+  <main>
+    <div id="palco" class="palco"></div>
+    <nav class="doca">
+      <button id="convidar"><svg><use href="#i-link"/></svg><span>Convidar</span></button>
+      <button id="transmitir" class="principal"><svg><use href="#i-tela"/></svg><span>Transmitir</span></button>
+      <button id="trocarTela" hidden><svg><use href="#i-trocar"/></svg><span>Trocar tela</span></button>
+      <button id="abrirAjustes" aria-expanded="false" hidden><svg><use href="#i-ajuste"/></svg><span>Qualidade</span></button>
+      <button id="sairSala" class="perigo" hidden><svg><use href="#i-sair"/></svg><span>Sair da sala</span></button>
+      <div id="ajustes" class="ajustes" hidden>
+        <h2 id="tituloAjustes">Qualidade da transmissão</h2>
+        <div id="opcoes" role="radiogroup" aria-labelledby="tituloAjustes"></div>
+        <label class="chave"><input type="checkbox" id="somVivo" checked><i></i><span>Enviar som</span></label>
+        <dl id="consumo"></dl>
+      </div>
+    </nav>
+  </main>
+</div>
+
+<dialog id="dlgTela" class="largo">
+  <header><h2 id="tituloTela">O que você quer mostrar?</h2><button class="icone" data-fechar aria-label="Fechar"><svg><use href="#i-x"/></svg></button></header>
+  <div class="abas" role="tablist">
+    <button role="tab" data-tipo="janela" aria-selected="true">Janelas</button>
+    <button role="tab" data-tipo="tela" aria-selected="false">Tela inteira</button>
+  </div>
+  <div id="fontes" class="fontes"></div>
+  <footer>
+    <label class="chave"><input type="checkbox" id="comSom" checked><i></i><span id="textoSom">Som desta janela</span></label>
+    <label class="escolha">Qualidade
+      <select id="qualidade"></select></label>
+    <button class="principal" id="comecar" disabled>Começar a transmitir</button>
+  </footer>
+</dialog>
+
+<dialog id="dlgConvite">
+  <header><h2>Convide um amigo</h2><button class="icone" data-fechar aria-label="Fechar"><svg><use href="#i-x"/></svg></button></header>
+  <p>Mande o código ou o link. Vocês dois precisam estar com o Tela Canja aberto, instalado ou no navegador.</p>
+  <div class="link"><output id="meuCodigo"></output><button class="principal" id="copiarCodigo">Copiar código</button></div>
+  <div class="link"><output id="meuLink"></output><button id="copiar">Copiar link</button></div>
+  <form id="formSite">
+    <p class="dica">Este link só abre em quem tem o app instalado e não fica clicável no WhatsApp nem no Discord. Para ter um link clicável, coloque aqui o endereço do seu site do Tela Canja.</p>
+    <label>Endereço do site<input id="site" placeholder="https://seusite.netlify.app" autocomplete="off" spellcheck="false"></label>
+    <p id="erroSite" class="erro" role="alert"></p>
+    <button>Salvar endereço</button>
+  </form>
+</dialog>
+
+<dialog id="dlgEntrar">
+  <header><h2>Entrar com um código</h2><button class="icone" data-fechar aria-label="Fechar"><svg><use href="#i-x"/></svg></button></header>
+  <form id="formEntrar">
+    <label>Código ou link<input id="linkRecebido" placeholder="kasj-qwen-asdf" autocomplete="off" spellcheck="false"></label>
+    <p id="erroEntrar" class="erro" role="alert"></p>
+    <button class="principal">Entrar</button>
+  </form>
+</dialog>
+
+<dialog id="dlgAbrir">
+  <header><h2>Você recebeu um convite</h2><button class="icone" data-fechar aria-label="Fechar"><svg><use href="#i-x"/></svg></button></header>
+  <p>Sala <strong id="codigoRecebido"></strong></p>
+  <div class="opcoesAbrir"><button class="principal" id="ficarAqui">Entrar pelo navegador</button><a id="abrirApp">Abrir no aplicativo instalado</a></div>
+</dialog>
+
+<dialog id="dlgPerfil">
+  <header><h2>Seu perfil</h2><button class="icone" data-fechar aria-label="Fechar"><svg><use href="#i-x"/></svg></button></header>
+  <form id="formPerfil">
+    <div class="foto"><span class="avatar" id="previaFoto"></span>
+      <div><button type="button" id="escolherFoto">Escolher foto</button><button type="button" class="texto" id="tirarFoto">Remover foto</button></div>
+      <input type="file" id="arquivoFoto" accept="image/*" hidden></div>
+    <label>Nome<input id="novoNome" maxlength="24" autocomplete="off" spellcheck="false" required></label>
+    <p id="erroPerfil" class="erro" role="alert"></p>
+    <button class="principal">Salvar</button>
+  </form>
+</dialog>
+
+<div id="avisos" class="avisos" aria-live="polite"></div>
+<script src="vendor/peerjs.min.js"></script>
+<script src="web.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
