@@ -411,7 +411,9 @@ async function comecar(fonte, q, comSom) {
   desenharPalco();
   if (canja.web) {
     const som = nova.getAudioTracks()[0];
-    if (som) entrarTrilha(som); else { soltarEntrada(); avisar('Transmitindo sem som. Para ter som, marque a opção de áudio na janela do navegador.'); }
+    if (som) entrarTrilha(som);
+    else if (canja.semSomDeJanela(video)) { soltarEntrada(); avisar('No Windows 10, o navegador não separa o som da janela. Com o app instalado, vai só o som dela.', { nome: 'Baixar o app', fazer: () => $('baixarApp').click() }); }
+    else { soltarEntrada(); avisar('Transmitindo sem som. Para ter som, marque a opção de áudio na janela do navegador.'); }
   } else {
     canja.protegerFonte(fonte.id);
     if (!comSom) { soltarEntrada(); canja.pararSom(); }
