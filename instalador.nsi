@@ -16,10 +16,10 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "PortugueseBR"
-VIProductVersion "3.0.0.0"
+VIProductVersion "3.0.1.0"
 VIAddVersionKey /LANG=1046 "ProductName" "Tela Canja"
 VIAddVersionKey /LANG=1046 "FileDescription" "Instalador do Tela Canja"
-VIAddVersionKey /LANG=1046 "FileVersion" "3.0.0"
+VIAddVersionKey /LANG=1046 "FileVersion" "3.0.1"
 VIAddVersionKey /LANG=1046 "LegalCopyright" ""
 Section
   nsExec::Exec 'taskkill /IM "Tela Canja.exe" /F'
@@ -35,7 +35,7 @@ Section
   WriteRegStr HKCU "Software\Classes\telacanja\DefaultIcon" "" "$INSTDIR\Tela Canja.exe,0"
   WriteRegStr HKCU "Software\Classes\telacanja\shell\open\command" "" '"$INSTDIR\Tela Canja.exe" "%1"'
   WriteRegStr HKCU "${CHAVE}" "DisplayName" "Tela Canja"
-  WriteRegStr HKCU "${CHAVE}" "DisplayVersion" "3.0.0"
+  WriteRegStr HKCU "${CHAVE}" "DisplayVersion" "3.0.1"
   WriteRegStr HKCU "${CHAVE}" "DisplayIcon" "$INSTDIR\Tela Canja.exe"
   WriteRegStr HKCU "${CHAVE}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${CHAVE}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
