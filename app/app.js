@@ -564,7 +564,8 @@ $('comecar').onclick = async () => {
 };
 
 /* ---------- Convites ---------- */
-const site = () => canja.site || localStorage.getItem('site') || null;
+const SITE_PADRAO = 'https://popgula.github.io/tela-canja/';
+const site = () => canja.site || localStorage.getItem('site') || SITE_PADRAO;
 const link = () => (site() ? site() + '#entrar/' : 'telacanja://entrar/') + codigo;
 let oculto = localStorage.getItem('codigoOculto') === '1';
 $('olho').onclick = () => { oculto = !oculto; localStorage.setItem('codigoOculto', oculto ? '1' : '0'); mostrarCodigo(); };
@@ -586,7 +587,7 @@ async function copiar(texto, botao) {
 $('codigo').onclick = () => copiar(codigo);
 $('copiarCodigo').onclick = () => copiar(codigo, $('copiarCodigo'));
 $('copiar').onclick = () => copiar(link(), $('copiar'));
-$('convidar').onclick = () => { mostrarCodigo(); $('formSite').hidden = !!canja.site; $('site').value = localStorage.getItem('site') || ''; $('erroSite').textContent = ''; $('dlgConvite').showModal(); };
+$('convidar').onclick = () => { mostrarCodigo(); $('formSite').hidden = true; $('site').value = localStorage.getItem('site') || ''; $('erroSite').textContent = ''; $('dlgConvite').showModal(); };
 $('formSite').onsubmit = e => {
   e.preventDefault(); $('erroSite').textContent = '';
   const t = $('site').value.trim();

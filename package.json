@@ -1,6 +1,6 @@
 {
   "name": "tela-canja",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Tela Canja - transmissão de tela com som entre amigos",
   "main": "app/main.js",
   "devDependencies": {
