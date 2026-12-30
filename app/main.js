@@ -1,6 +1,5 @@
-const { app, BrowserWindow, session, desktopCapturer, ipcMain, clipboard, Menu } = require('electron');
+const { app, BrowserWindow, session, desktopCapturer, ipcMain, clipboard, Menu, net, shell } = require('electron');
 const { spawn } = require('child_process');
-const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 
@@ -16,7 +15,7 @@ let ajudante = null;
 /* ---------- Convites ---------- */
 const acharConvite = texto => {
   texto = String(texto || '');
-  const m = /(?:telacanja:\/\/|#)entrar\/([a-z]{4}-[a-z]{4}-[a-z]{4}|[a-z0-9]{12})/i.exec(texto)
+  const m = /(?:telacanja:\/\/|#)entrar\/([a-z]{4}-[a-z]{4}-[a-z]{4})/i.exec(texto)
     || /^\s*([a-z]{4}-[a-z]{4}-[a-z]{4})\s*$/i.exec(texto);
   return m ? m[1].toLowerCase() : null;
 };
@@ -32,69 +31,39 @@ app.on('second-instance', (_e, args) => {
 });
 conviteInicial = conviteDosArgs(process.argv);
 
-/* ---------- Contas (guardadas neste computador) ---------- */
-const arquivo = () => path.join(app.getPath('userData'), 'contas.json');
-function ler() {
-  try { return JSON.parse(fs.readFileSync(arquivo(), 'utf8')); } catch { return { contas: [], atual: null }; }
-}
-function gravar(d) {
-  const tmp = arquivo() + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(d));
-  fs.renameSync(tmp, arquivo());
-}
-const embaralhar = (senha, sal) => new Promise((ok, erro) =>
-  crypto.scrypt(senha, Buffer.from(sal, 'hex'), 32, (e, k) => (e ? erro(e) : ok(k))));
-const chave = nome => nome.trim().toLocaleLowerCase('pt-BR');
-const publica = c => ({ id: c.id, nome: c.nome, foto: c.foto || null, amigos: c.amigos || [] });
+/* ---------- Perfil: so nome e foto, guardados neste computador ---------- */
+const arquivo = () => path.join(app.getPath('userData'), 'perfil.json');
+const antigo = () => path.join(app.getPath('userData'), 'contas.json');
 const fotoValida = f => (typeof f === 'string' && f.length < 15000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f) ? f : null);
-function novoId() {
-  const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
-  return Array.from({ length: 12 }, () => letras[crypto.randomInt(letras.length)]).join('');
+function gravar(perfil) {
+  const tmp = arquivo() + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(perfil)); fs.renameSync(tmp, arquivo());
 }
+ipcMain.handle('perfil:ler', () => {
+  try { return JSON.parse(fs.readFileSync(arquivo(), 'utf8')); } catch {}
+  try { // versoes antigas: aproveita nome e foto e apaga senha e lista de amigos
+    const d = JSON.parse(fs.readFileSync(antigo(), 'utf8'));
+    const c = d.contas.find(x => x.id === d.atual) || d.contas[0];
+    const perfil = c ? { nome: c.nome, foto: fotoValida(c.foto) } : null;
+    if (perfil) gravar(perfil);
+    fs.unlinkSync(antigo()); return perfil;
+  } catch { return null; }
+});
+ipcMain.handle('perfil:salvar', (_e, nome, foto) => gravar({ nome: String(nome).trim().slice(0, 24), foto: fotoValida(foto) }));
 
-ipcMain.handle('conta:atual', () => {
-  const d = ler();
-  const c = d.contas.find(x => x.id === d.atual);
-  return { conta: c ? publica(c) : null, temConta: d.contas.length > 0 };
+/* ---------- Versao nova ---------- */
+const BAIXAR = 'https://github.com/Popgula/tela-canja/releases/latest/download/Instalar-Tela-Canja.exe';
+ipcMain.handle('versao:nova', async () => {
+  if (teste) return null;
+  try {
+    const r = await net.fetch('https://api.github.com/repos/Popgula/tela-canja/releases/latest');
+    const nova = /^v(\d+)\.(\d+)\.(\d+)$/.exec((await r.json()).tag_name), v = app.getVersion().split('.').map(Number);
+    if (!nova) return null;
+    const n = nova.slice(1).map(Number), i = n.findIndex((x, k) => x !== v[k]);
+    return i >= 0 && n[i] > v[i] ? n.join('.') : null;
+  } catch { return null; }
 });
-ipcMain.handle('conta:criar', async (_e, nome, senha) => {
-  nome = String(nome).trim(); senha = String(senha);
-  if (nome.length < 2 || nome.length > 24) return { erro: 'O nome precisa ter de 2 a 24 letras.' };
-  if (senha.length < 4) return { erro: 'A senha precisa ter pelo menos 4 caracteres.' };
-  if (ler().contas.some(c => chave(c.nome) === chave(nome))) return { erro: 'Já existe uma conta com esse nome neste computador.' };
-  const sal = crypto.randomBytes(16).toString('hex');
-  const hash = (await embaralhar(senha, sal)).toString('hex');
-  const d = ler();
-  const conta = { id: novoId(), nome, sal, hash, amigos: [] };
-  d.contas.push(conta); d.atual = conta.id; gravar(d);
-  return { conta: publica(conta) };
-});
-ipcMain.handle('conta:entrar', async (_e, nome, senha) => {
-  const c = ler().contas.find(x => chave(x.nome) === chave(String(nome)));
-  if (!c) return { erro: 'Não achei essa conta neste computador. Confira o nome ou crie uma conta.' };
-  const k = await embaralhar(String(senha), c.sal);
-  if (!crypto.timingSafeEqual(k, Buffer.from(c.hash, 'hex'))) return { erro: 'Senha errada. Tente de novo.' };
-  const d = ler(); d.atual = c.id; gravar(d);
-  return { conta: publica(c) };
-});
-ipcMain.handle('conta:sair', () => { const d = ler(); d.atual = null; gravar(d); });
-ipcMain.handle('conta:amigos', (_e, amigos) => {
-  const d = ler();
-  const c = d.contas.find(x => x.id === d.atual);
-  if (!c || !Array.isArray(amigos)) return;
-  c.amigos = amigos.slice(0, 200).map(a => ({ id: String(a.id), nome: String(a.nome).slice(0, 24), foto: fotoValida(a.foto) }));
-  gravar(d);
-});
-ipcMain.handle('conta:perfil', (_e, nome, foto) => {
-  nome = String(nome).trim();
-  if (nome.length < 2 || nome.length > 24) return { erro: 'O nome precisa ter de 2 a 24 letras.' };
-  const d = ler();
-  const c = d.contas.find(x => x.id === d.atual);
-  if (!c) return { erro: 'Entre na sua conta de novo.' };
-  if (d.contas.some(x => x !== c && chave(x.nome) === chave(nome))) return { erro: 'Já existe uma conta com esse nome neste computador.' };
-  c.nome = nome; c.foto = fotoValida(foto); gravar(d);
-  return { conta: publica(c) };
-});
+ipcMain.handle('versao:baixar', () => shell.openExternal(BAIXAR));
 
 /* ---------- Diversos ---------- */
 ipcMain.handle('config', () => ({ convite: conviteInicial, servidor: teste ? process.env.TC_SERVIDOR || null : null }));

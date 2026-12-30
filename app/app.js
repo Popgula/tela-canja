@@ -29,56 +29,59 @@ function pintar(el, id, nome, foto) {
   el.style.setProperty('--cor', CORES[n % CORES.length]);
   el.textContent = (Array.from(nome || '?')[0] || '?').toLocaleUpperCase('pt-BR');
 }
-// Aceita link, codigo da sala (com ou sem tracos, maiusculo ou nao) ou codigo antigo de pessoa
+// Aceita o link ou o codigo da sala, com ou sem tracos, maiusculo ou nao
 const CODIGO = /^[a-z]{4}-[a-z]{4}-[a-z]{4}$/;
 function lerConvite(t) {
   t = String(t || '').trim().toLowerCase();
-  const m = /(?:telacanja:\/\/|#)entrar\/([a-z]{4}-[a-z]{4}-[a-z]{4}|[a-z0-9]{12})/.exec(t);
+  const m = /entrar\/([a-z]{4}-[a-z]{4}-[a-z]{4})/.exec(t);
   if (m) return m[1];
   const l = t.replace(/[\s-]/g, '');
-  if (/^[a-z]{12}$/.test(l)) return l.match(/.{4}/g).join('-');
-  return /^[a-z0-9]{12}$/.test(l) ? l : null;
+  return /^[a-z]{12}$/.test(l) ? l.match(/.{4}/g).join('-') : null;
 }
 document.querySelectorAll('[data-fechar]').forEach(b => b.onclick = () => b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('mousedown', e => { if (e.target === d) d.close(); }));
 
-/* ---------- Conta ---------- */
-let criando = true;
-function modoAcesso(criar) {
-  criando = criar;
-  $('tituloAcesso').textContent = criar ? 'Crie sua conta' : 'Entre na sua conta';
-  $('textoAcesso').textContent = criar ? 'Só nome e senha. A conta fica neste computador, então anote a senha.' : 'Use o nome e a senha que você criou neste computador.';
-  $('botaoAcesso').textContent = criar ? 'Criar conta' : 'Entrar';
-  $('trocarAcesso').textContent = criar ? 'Já tenho conta' : 'Criar uma conta nova';
-  $('erroAcesso').textContent = '';
+/* ---------- Entrada e página inicial ---------- */
+// O id muda a cada vez que o app abre: serve so para as conexoes desta vez
+function novoId() {
+  const L = 'abcdefghjkmnpqrstuvwxyz23456789'; let c = '';
+  while (c.length < 12) { const n = crypto.getRandomValues(new Uint8Array(1))[0]; if (n < 248) c += L[n % 31]; }
+  return c;
 }
-$('trocarAcesso').onclick = () => { modoAcesso(!criando); $('nome').focus(); };
-$('formAcesso').onsubmit = async e => {
-  e.preventDefault();
-  $('botaoAcesso').disabled = true;
-  const r = await canja[criando ? 'criarConta' : 'entrar']($('nome').value, $('senha').value);
-  $('botaoAcesso').disabled = false;
-  if (r.erro) { $('erroAcesso').textContent = r.erro; return; }
-  $('formAcesso').reset(); iniciar(r.conta);
-};
-$('sairConta').onclick = async () => {
-  await sairDaSala(false); await pararTransmissao(); fecharPorta();
-  const p = peer; peer = null; if (p) p.destroy();
-  await canja.sair(); eu = null;
-  $('app').hidden = true; $('acesso').hidden = false; modoAcesso(false); $('nome').focus();
-};
-function iniciar(conta) {
-  eu = conta;
-  $('acesso').hidden = true; $('app').hidden = false;
-  mostrarPerfil();
-  desenharAmigos(); desenharPalco(); ligar();
+const nomeRuim = n => (n.length < 2 ? 'Escreva seu nome, com pelo menos 2 letras.' : null);
+// O nome fica na propria pagina inicial e e salvo assim que muda
+async function guardarNome() {
+  const nome = $('nome').value.trim();
+  if (nomeRuim(nome) || nome === eu.nome) return;
+  eu.nome = nome; mostrarPerfil(); await canja.salvarPerfil(nome, eu.foto);
+}
+function temNome() {
+  const erro = nomeRuim($('nome').value.trim());
+  $('erroNome').textContent = erro || '';
+  if (erro) $('nome').focus(); else guardarNome();
+  return !erro;
+}
+$('nome').onchange = guardarNome;
+$('nome').oninput = () => { $('erroNome').textContent = ''; pintar($('avatarInicio'), eu.id, $('nome').value.trim(), eu.foto); };
+function iniciar(perfil) {
+  eu = { id: novoId(), nome: perfil?.nome || '', foto: fotoValida(perfil?.foto) };
+  mostrarPerfil(); mostrarPagina(); ligar();
+}
+function mostrarPagina() { $('inicio').hidden = !!codigo; $('app').hidden = !codigo; }
+function erroInicio(t) { $('erroEntrar').textContent = t; entrando(false); if (codigo) avisar(t); }
+function entrando(sim) {
+  $('botaoEntrar').disabled = $('criarSala').disabled = sim;
+  $('botaoEntrar').textContent = sim ? 'Entrando...' : 'Entrar na sala';
 }
 
 /* ---------- Perfil ---------- */
 let novaFoto = null;
-function mostrarPerfil() { $('meuNome').textContent = eu.nome; pintar($('meuAvatar'), eu.id, eu.nome, eu.foto); }
+function mostrarPerfil() {
+  $('meuNome').textContent = $('nome').value = eu.nome;
+  pintar($('meuAvatar'), eu.id, eu.nome, eu.foto); pintar($('avatarInicio'), eu.id, eu.nome, eu.foto);
+}
 function previa() { pintar($('previaFoto'), eu.id, $('novoNome').value || eu.nome, novaFoto); $('tirarFoto').hidden = !novaFoto; }
-$('abrirPerfil').onclick = () => { novaFoto = eu.foto; $('novoNome').value = eu.nome; $('erroPerfil').textContent = ''; previa(); $('dlgPerfil').showModal(); };
+for (const b of document.querySelectorAll('[data-perfil]')) b.onclick = () => { novaFoto = eu.foto; $('novoNome').value = codigo ? eu.nome : $('nome').value.trim(); $('erroPerfil').textContent = ''; previa(); $('dlgPerfil').showModal(); };
 $('novoNome').oninput = previa;
 $('escolherFoto').onclick = () => $('arquivoFoto').click();
 $('tirarFoto').onclick = () => { novaFoto = null; previa(); };
@@ -102,48 +105,52 @@ async function reduzirFoto(f) {
 }
 $('formPerfil').onsubmit = async e => {
   e.preventDefault();
-  const r = await canja.salvarPerfil($('novoNome').value, novaFoto);
-  if (r.erro) { $('erroPerfil').textContent = r.erro; return; }
-  eu.nome = r.conta.nome; eu.foto = r.conta.foto;
+  const nome = $('novoNome').value.trim();
+  if (nomeRuim(nome)) { $('erroPerfil').textContent = nomeRuim(nome); return; }
+  await canja.salvarPerfil(nome, novaFoto);
+  eu.nome = nome; eu.foto = novaFoto;
   $('dlgPerfil').close(); mostrarPerfil(); desenharPalco();
   membros.forEach(m => { if (m.conn.open) mandarPerfil(m); });
 };
 const mandarPerfil = m => m.conn.send({ t: 'perfil', nome: eu.nome, foto: eu.foto || null });
 
-/* ---------- Amigos ---------- */
-function guardarAmigo(id, nome, foto) {
-  const a = eu.amigos.find(x => x.id === id);
-  if (foto === undefined) foto = a?.foto || null;
-  if (a && a.nome === nome && (a.foto || null) === foto) return;
-  if (a) { a.nome = nome; a.foto = foto; } else eu.amigos.push({ id, nome, foto });
-  canja.salvarAmigos(eu.amigos);
-}
-function desenharAmigos() {
-  $('amigos').replaceChildren(...eu.amigos.map(a => {
-    const li = document.createElement('li');
-    if (membros.get(a.id)?.conn?.open) li.className = 'junto';
-    const ir = document.createElement('button'); ir.className = 'ir'; ir.title = 'Entrar na sala de ' + a.nome;
-    const av = document.createElement('span'); av.className = 'avatar'; pintar(av, a.id, a.nome, a.foto);
-    const n = document.createElement('span'); n.textContent = a.nome;
-    ir.append(av, n); ir.onclick = () => entrarNaSala(a.id);
-    const x = document.createElement('button'); x.className = 'icone tirar';
-    x.title = 'Remover da lista'; x.setAttribute('aria-label', 'Remover ' + a.nome);
-    x.innerHTML = '<svg><use href="#i-x"/></svg>';
-    x.onclick = () => { eu.amigos = eu.amigos.filter(y => y.id !== a.id); canja.salvarAmigos(eu.amigos); desenharAmigos(); };
-    li.append(ir, x); return li;
+/* ---------- Quem está na sala ---------- */
+function desenharPessoas() {
+  const todos = [{ id: eu.id, nome: eu.nome + ' (você)', foto: eu.foto, stream: meu.stream }, ...[...membros.values()].filter(m => m.conn.open && m.nome)];
+  $('pessoas').replaceChildren(...todos.map(p => {
+    const li = document.createElement('li'), av = document.createElement('span'), n = document.createElement('span');
+    av.className = 'avatar'; pintar(av, p.id, p.nome, p.foto); n.className = 'nome'; n.textContent = p.nome; li.append(av, n);
+    if (p.stream) { const b = document.createElement('b'); b.textContent = 'ao vivo'; li.append(b); }
+    return li;
   }));
 }
 
+// Resposta de quem assiste: som estereo e video que ja comeca nitido, em vez de subir aos poucos
+function melhorarSdp(sdp, kbps) {
+  kbps = Math.min(30000, Math.max(2000, kbps));
+  const extra = `x-google-start-bitrate=${Math.round(kbps * .6)};x-google-min-bitrate=1000;x-google-max-bitrate=${kbps}`;
+  return sdp.split(/(?=^m=)/m).map(parte => {
+    if (parte.startsWith('m=audio')) return parte.replace(/(a=fmtp:\d+ [^\r\n]*useinbandfec=1)/g, '$1;stereo=1;maxaveragebitrate=128000');
+    if (!parte.startsWith('m=video')) return parte;
+    for (const [, pt] of [...parte.matchAll(/^a=rtpmap:(\d+) (?:H264|VP8|VP9|AV1)\/90000/gm)]) {
+      const linha = new RegExp(`^(a=fmtp:${pt} [^\\r\\n]*)`, 'm');
+      parte = linha.test(parte) ? parte.replace(linha, '$1;' + extra) : parte.replace(new RegExp(`^(a=rtpmap:${pt} [^\\r\\n]*)`, 'm'), `$1\r\na=fmtp:${pt} ${extra}`);
+    }
+    return parte;
+  }).join('');
+}
+
 /* ---------- Ligação com o servidor de encontro ---------- */
-const situacao = t => { $('situacao').textContent = t; };
+const situacao = t => { $('situacao').textContent = t; $('situacaoInicio').textContent = t === 'Online' ? '' : t; };
 function ligar() {
   situacao('Conectando...');
   const p = peer = new Peer(PREFIXO + eu.id, servidor || {});
   p.on('open', () => {
     if (p !== peer) return;
     situacao('Online');
-    if (!codigo) novaSala(); else cuidarDaPorta();
-    if (convitePendente) { const c = convitePendente; convitePendente = null; entrarNaSala(c); }
+    cuidarDaPorta();
+    if (querCriar) { querCriar = false; criarSala(); }
+    else if (convitePendente) { const c = convitePendente; convitePendente = null; entrarNaSala(c); }
   });
   p.on('connection', conn => receber(conn));
   p.on('call', call => {
@@ -153,8 +160,7 @@ function ligar() {
     m.recebendo = call;
     call.on('stream', s => { if (m.recebendo === call && m.stream !== s) { m.stream = s; focoId = m.id; desenharPalco(); } });
     call.on('close', () => { if (m.recebendo === call) semImagem(m); });
-    // stereo=1 pede o som em estereo e com boa qualidade para quem transmite
-    call.answer(undefined, { sdpTransform: sdp => sdp.replace(/(a=fmtp:\d+ [^\r\n]*useinbandfec=1)/g, '$1;stereo=1;maxaveragebitrate=128000') });
+    call.answer(undefined, { sdpTransform: sdp => melhorarSdp(sdp, +call.metadata?.kbps || 8000) });
   });
   p.on('disconnected', () => {
     if (p !== peer) return;
@@ -165,14 +171,15 @@ function ligar() {
     if (p !== peer) return;
     if (e.type === 'peer-unavailable') {
       const id = String(e.message).match(/telacanja-v2-([a-z0-9-]+)/)?.[1] || '';
-      if (id.startsWith('sala-')) { if (procurando === id.slice(5)) { procurando = null; avisar('Não achei essa sala. Confira o código ou peça um novo.'); } return; }
+      if (id.startsWith('sala-')) { if (procurando === id.slice(5)) { procurando = null; erroInicio('Essa sala não existe mais ou o código está errado.'); } return; }
       const m = membros.get(id);
-      if (m && !m.conn?.open) { tirar(m); avisar((m.nome || 'Seu amigo') + ' não está com o Tela Canja aberto agora.'); }
+      if (m && !m.conn?.open) tirar(m);
       return;
     }
     if (['unavailable-id', 'network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
-      situacao(e.type === 'unavailable-id' ? 'Conta aberta em outro lugar?' : 'Sem conexão. Tentando de novo...');
-      setTimeout(() => { if (p === peer) { p.destroy(); ligar(); } }, 4000);
+      situacao('Sem conexão. Tentando de novo...');
+      // Nao derruba a sala: as conexoes entre as pessoas continuam mesmo sem o servidor de encontro
+      setTimeout(() => { if (p !== peer) return; if (p.destroyed) ligar(); else if (p.disconnected) p.reconnect(); }, 4000);
     }
   });
 }
@@ -180,14 +187,19 @@ function ligar() {
 /* ---------- Sala: cada pessoa se conecta a todas as outras ---------- */
 // O codigo pertence a sala. Uma pessoa por vez cuida da "porta": quem digita o codigo
 // fala com ela e recebe o contato para entrar. Se essa pessoa sai, outra assume o mesmo codigo.
-let codigo = null, porta = null, procurando = null;
+let codigo = null, porta = null, procurando = null, querCriar = false;
 function novoCodigo() {
   const L = 'abcdefghjkmnpqrstuvwxyz'; let c = '';
   while (c.length < 12) { const n = crypto.getRandomValues(new Uint8Array(1))[0]; if (n < 253) c += L[n % 23]; }
   return c.match(/.{4}/g).join('-');
 }
-function usarCodigo(c) { codigo = c; mostrarCodigo(); }
-function novaSala() { fecharPorta(); usarCodigo(novoCodigo()); cuidarDaPorta(); }
+function usarCodigo(c) { codigo = c; mostrarCodigo(); mostrarPagina(); if (c) { entrando(false); $('formEntrar').reset(); $('erroEntrar').textContent = ''; convidado(null); desenharPalco(); } }
+function criarSala() {
+  if (codigo || !temNome()) return;
+  if (!peer?.open) { querCriar = true; return entrando(true); }
+  fecharPorta(); usarCodigo(novoCodigo()); cuidarDaPorta();
+}
+$('criarSala').onclick = criarSala;
 function fecharPorta() { const p = porta; porta = null; p?.destroy(); }
 function cuidarDaPorta() {
   if (porta || !codigo || !eu || !peer?.open) return;
@@ -205,28 +217,22 @@ function insistir(precisa, fazer, vezes = 12) {
   if (!vezes || !precisa()) return;
   fazer(); setTimeout(() => insistir(precisa, fazer, vezes - 1), 500);
 }
-function entrarPeloCodigo(c) {
-  if (c === codigo) return avisar(membros.size ? 'Você já está nessa sala.' : 'Esse é o código da sua própria sala. Mande para um amigo.');
-  if (!peer?.open) { convitePendente = c; return avisar('Conectando. Você entra assim que ficar online.'); }
-  if (procurando === c) return;
-  procurando = c; avisar('Procurando a sala...');
+function entrarNaSala(c) {
+  if (!CODIGO.test(c)) return;
+  if (codigo) { if (c !== codigo) avisar('Saia desta sala para entrar em outra.'); return; }
+  if (!temNome()) return;
+  $('erroEntrar').textContent = ''; entrando(true);
+  if (!peer?.open) { convitePendente = c; return; }
+  if (procurando) return;
+  procurando = c;
   const conn = peer.connect(PREFIXO + 'sala-' + c, { serialization: 'json', reliable: true });
   conn.on('open', () => insistir(() => procurando === c && conn.open, () => conn.send({ t: 'quem' })));
   conn.on('data', d => {
     if (procurando !== c) return;
     procurando = null; conn.close();
-    if (/^[a-z0-9]{12}$/.test(d?.id)) entrarNaSala(d.id);
+    if (/^[a-z0-9]{12}$/.test(d?.id) && d.id !== eu.id) conectar(d.id, null, true); else erroInicio('Não consegui entrar nessa sala. Tente de novo.');
   });
-  setTimeout(() => { if (procurando === c) { procurando = null; conn.close(); avisar('Não consegui conectar com a sala. A rede de um de vocês pode estar bloqueando.'); } }, 20000);
-}
-
-function entrarNaSala(id) {
-  if (CODIGO.test(id)) return entrarPeloCodigo(id);
-  if (!id || id === eu.id) return avisar('Esse é o seu próprio convite. Mande para um amigo.');
-  if (membros.has(id)) return avisar('Vocês já estão na mesma sala.');
-  if (!peer?.open) { convitePendente = id; return avisar('Conectando. Você entra assim que ficar online.'); }
-  sairDaSala(false); fecharPorta(); usarCodigo(null);
-  conectar(id, eu.amigos.find(a => a.id === id)?.nome || null, true);
+  setTimeout(() => { if (procurando === c) { procurando = null; conn.close(); erroInicio('Não consegui conectar com a sala. A rede de um de vocês pode estar bloqueando.'); } }, 20000);
 }
 function conectar(id, nome, principal) {
   const conn = peer.connect(PREFIXO + id, { serialization: 'json', reliable: true, metadata: { nome: eu.nome } });
@@ -234,13 +240,13 @@ function conectar(id, nome, principal) {
   const m = { id, nome, conn }; membros.set(id, m);
   preparar(m, conn, principal);
   setTimeout(() => {
-    if (membros.get(id) === m && !conn.open) { tirar(m); avisar('Não consegui conectar com ' + (m.nome || 'seu amigo') + '. A rede de um de vocês pode estar bloqueando.'); }
+    if (membros.get(id) === m && !conn.open) { tirar(m); if (codigo) avisar('Não consegui conectar com uma pessoa da sala.'); }
   }, 20000);
   desenharPalco();
 }
 function receber(conn) {
   const id = conn.peer.slice(PREFIXO.length);
-  if (!conn.peer.startsWith(PREFIXO) || !eu) return conn.close();
+  if (!conn.peer.startsWith(PREFIXO) || !eu || !codigo) { conn.on('open', () => conn.close()); return; }
   const antigo = membros.get(id);
   // Os dois clicaram ao mesmo tempo: fica valendo a ligacao de quem tem o menor codigo
   if (antigo && !antigo.conn.open && eu.id < id) { conn.on('open', () => conn.close()); return; }
@@ -252,10 +258,9 @@ function preparar(m, conn, principal) {
   const vale = () => membros.get(m.id) === m && m.conn === conn;
   conn.on('open', () => {
     if (!vale()) return conn.close();
-    if (!principal && !codigo) novaSala();
     insistir(() => vale() && conn.open && !m.ouviu, () => conn.send({ t: 'oi', nome: eu.nome, codigo, porta: !!porta?.open, sala: [...membros.values()].filter(x => x !== m && x.conn.open).map(x => x.id) }));
     if (meu.stream) enviarPara(m);
-    desenharPalco(); desenharAmigos();
+    desenharPalco();
   });
   conn.on('data', d => {
     if (!vale() || !d) return;
@@ -265,16 +270,17 @@ function preparar(m, conn, principal) {
       if (m.disseOi) return;
       m.disseOi = true;
       m.nome = String(d.nome || 'Amigo').slice(0, 24);
-      guardarAmigo(m.id, m.nome);
       m.porta = !!d.porta;
-      if (principal && !codigo) { if (CODIGO.test(d.codigo)) usarCodigo(d.codigo); else novaSala(); }
+      if (principal && !codigo) { if (!CODIGO.test(d.codigo)) { tirar(m); return erroInicio('Essa sala já foi fechada.'); } usarCodigo(d.codigo); }
       avisar(principal ? 'Você entrou na sala de ' + m.nome + '.' : m.nome + ' entrou na sala.');
       if (principal && Array.isArray(d.sala)) d.sala.filter(i => /^[a-z0-9]{12}$/.test(i) && i !== eu.id && !membros.has(i)).forEach(i => conectar(i, null, false));
-      desenharPalco(); desenharAmigos();
+      desenharPalco();
     } else if (d.t === 'porta') { m.porta = !!d.aberta;
     } else if (d.t === 'perfil') {
       m.nome = String(d.nome || 'Amigo').slice(0, 24); m.foto = fotoValida(d.foto);
-      guardarAmigo(m.id, m.nome, m.foto); desenharPalco(); desenharAmigos();
+      desenharPalco();
+    } else if (d.t === 'qualidade') { m.limite = Math.min(2160, Math.max(0, +d.altura || 0)); desenharPalco();
+    } else if (d.t === 'quero') { m.querAltura = Math.max(0, +d.altura || 0); ajustarEnvio(m);
     } else if (d.t === 'parou') { m.recebendo?.close(); semImagem(m); }
     else if (d.t === 'tchau') { tirar(m); avisar(m.nome + ' saiu.'); }
   });
@@ -287,54 +293,66 @@ function tirar(m, quieto) {
   m.enviando?.close(); const r = m.recebendo; m.recebendo = null; r?.close(); m.conn?.close();
   m.stream = null; m.bloco?.remove(); if (focoId === m.id) focoId = null;
   if (!quieto) {
-    desenharPalco(); if (eu) desenharAmigos();
-    // Sem codigo e sem ninguem: a entrada em outra sala nao deu certo. Volta para uma sala propria
-    if (eu && !codigo && !membros.size) novaSala(); else cuidarDaPorta();
+    desenharPalco();
+    // Sem codigo: a entrada nao deu certo e continua na pagina inicial
+    if (!codigo) { if (!$('erroEntrar').textContent) erroInicio('Não consegui entrar na sala. Tente de novo.'); } else cuidarDaPorta();
   }
 }
-async function sairDaSala(abrirOutra = true) {
+// Quem sai volta para a pagina inicial. A sala existe enquanto houver alguem nela:
+// quando a ultima pessoa sai, ninguem mais cuida da porta e o codigo deixa de valer
+async function sairDaSala() {
+  pararTransmissao(); fecharPorta();
   const todos = [...membros.values()];
-  todos.forEach(m => { if (m.conn.open) m.conn.send({ t: 'tchau' }); membros.delete(m.id); });
-  if (abrirOutra && todos.length) novaSala();
-  desenharPalco(); if (eu) desenharAmigos();
+  todos.forEach(m => { if (m.conn.open) m.conn.send({ t: 'tchau' }); membros.delete(m.id); m.bloco?.remove(); });
+  if (document.fullscreenElement) document.exitFullscreen();
+  usarCodigo(null);
   await new Promise(r => setTimeout(r, todos.length ? 150 : 0));
   todos.forEach(m => tirar(m, true));
-  desenharPalco();
 }
-$('sairSala').onclick = () => sairDaSala();
+$('sairSala').onclick = sairDaSala;
 window.addEventListener('beforeunload', () => membros.forEach(m => { if (m.conn.open) m.conn.send({ t: 'tchau' }); }));
 
 /* ---------- Transmissão ---------- */
 const QUALIDADES = [
-  ['720-30', '720p, 30 quadros', 2.5], ['720-60', '720p, 60 quadros', 4], ['1080-30', '1080p, 30 quadros', 5],
-  ['1080-60', '1080p, 60 quadros', 8], ['1440-60', '1440p, 60 quadros', 14]
+  ['720-30', '720p, 30 quadros', 4], ['720-60', '720p, 60 quadros', 6], ['1080-30', '1080p, 30 quadros', 8],
+  ['1080-60', '1080p, 60 quadros', 12], ['1440-60', '1440p, 60 quadros', 20]
 ];
 const mbps = q => QUALIDADES.find(x => x[0] === q)[2];
-let qualidade = localStorage.getItem('qualidade');
-if (!QUALIDADES.some(x => x[0] === qualidade)) qualidade = '720-60';
+const alturaDe = q => +q.split('-')[0];
+let qualidade = localStorage.getItem('qualidade2');
+if (!QUALIDADES.some(x => x[0] === qualidade)) qualidade = '1080-60';
 const limites = q => { const [a, f] = q.split('-').map(Number); return { width: { max: Math.round(a * 16 / 9) }, height: { max: a }, frameRate: { ideal: f, max: f } }; };
 
 function enviarPara(m) {
   m.enviando?.close();
-  const call = m.enviando = peer.call(PREFIXO + m.id, meu.stream);
+  const call = m.enviando = peer.call(PREFIXO + m.id, meu.stream, { metadata: { kbps: Math.round(mbps(meu.qualidade) * 1000) } });
   if (!call) return;
   const pc = call.peerConnection;
   // H.264 primeiro: as placas de video costumam codificar sozinhas, aliviando o processador
   for (const t of pc.getTransceivers()) {
     if (t.sender.track?.kind !== 'video') continue;
     const cs = RTCRtpReceiver.getCapabilities('video').codecs;
-    const h = cs.filter(c => /h264/i.test(c.mimeType));
+    const envia = new Set(RTCRtpSender.getCapabilities('video').codecs.map(c => c.mimeType + c.sdpFmtpLine));
+    // Perfil "High" (64...) entrega mais nitidez com os mesmos dados
+    const h = cs.filter(c => /h264/i.test(c.mimeType) && envia.has(c.mimeType + c.sdpFmtpLine))
+      .sort((a, b) => /profile-level-id=64/i.test(b.sdpFmtpLine) - /profile-level-id=64/i.test(a.sdpFmtpLine));
     try { t.setCodecPreferences([...h, ...cs.filter(c => !h.includes(c))]); } catch {}
   }
   pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') ajustarEnvio(m); });
+  avisarQualidade(m);
 }
+const avisarQualidade = m => { if (m.conn.open && meu.stream) m.conn.send({ t: 'qualidade', altura: alturaDe(meu.qualidade) }); };
 const envioDeVideo = m => m.enviando?.peerConnection?.getSenders().find(x => x.track?.kind === 'video');
 function ajustarEnvio(m) {
   const s = envioDeVideo(m); if (!s || !meu.stream) return;
   const p = s.getParameters(); if (!p.encodings?.length) return;
-  p.encodings[0].maxBitrate = mbps(meu.qualidade) * 1e6;
-  p.encodings[0].maxFramerate = +meu.qualidade.split('-')[1];
-  p.degradationPreference = 'maintain-framerate';
+  // Cada pessoa recebe a sua propria versao: quem assiste pode pedir uma resolucao menor so para si
+  const real = meu.video.getSettings().height || alturaDe(meu.qualidade);
+  const altura = Math.min(real, m.querAltura || real), corte = altura / real, e = p.encodings[0];
+  e.scaleResolutionDownBy = Math.max(1, real / altura);
+  e.maxBitrate = Math.max(8e5, mbps(meu.qualidade) * 1e6 * (corte < 1 ? Math.pow(corte, 1.5) : 1));
+  e.maxFramerate = +meu.qualidade.split('-')[1];
+  p.degradationPreference = 'maintain-resolution'; // na falta de internet, perde quadros antes de borrar
   s.setParameters(p).catch(e => console.warn(e));
 }
 
@@ -391,7 +409,7 @@ async function comecar(fonte, q, comSom) {
     meu.stream.removeTrack(antigo); meu.stream.addTrack(video);
     Object.assign(meu, { video, fonte, qualidade: q });
     membros.forEach(m => { envioDeVideo(m)?.replaceTrack(video).then(() => ajustarEnvio(m)).catch(e => console.warn(e)); });
-    antigo.stop();
+    antigo.stop(); membros.forEach(avisarQualidade);
   } else {
     meu = { stream: new MediaStream([video, mesa.saida.stream.getAudioTracks()[0]]), video, fonte, qualidade: q };
     focoId = eu.id;
@@ -408,11 +426,11 @@ async function comecar(fonte, q, comSom) {
   }
 }
 async function mudarQualidade(q) {
-  qualidade = q; localStorage.setItem('qualidade', q);
+  qualidade = q; localStorage.setItem('qualidade2', q);
   if (!meu.stream) return;
   meu.qualidade = q; desenharOpcoes();
   try { await meu.video.applyConstraints(limites(q)); } catch (e) { console.warn(e); }
-  membros.forEach(ajustarEnvio);
+  membros.forEach(m => { ajustarEnvio(m); avisarQualidade(m); });
 }
 async function pararTransmissao() {
   if (!meu.stream) return;
@@ -466,13 +484,15 @@ function criarBloco(id, proprio) {
   b.className = 'bloco' + (proprio ? ' proprio' : '');
   b.innerHTML = `<span class="avatar"></span><video autoplay playsinline hidden></video>
     <div class="placa"><span></span><b>ao vivo</b></div>
-    <div class="acoes"><button class="icone volume mudo" title="Silenciar" aria-label="Silenciar"><svg><use href="#i-som"/></svg></button>
+    <div class="acoes"><select class="resolucao" title="Resolução só para você" aria-label="Resolução só para você"></select><button class="icone volume mudo" title="Silenciar" aria-label="Silenciar"><svg><use href="#i-som"/></svg></button>
     <input class="volume" type="range" min="0" max="1" step="0.02" value="1" aria-label="Volume">
     <button class="icone cheia" title="Tela cheia" aria-label="Tela cheia"><svg><use href="#i-cheia"/></svg></button></div>`;
   const v = b.querySelector('video'), use = b.querySelector('.mudo use');
   v.muted = proprio;
   const icone = () => use.setAttribute('href', v.muted || !v.volume ? '#i-mudo' : '#i-som');
   b.querySelector('.mudo').onclick = e => { e.stopPropagation(); v.muted = !v.muted; icone(); };
+  const res = b.querySelector('.resolucao'); res.onclick = res.ondblclick = e => e.stopPropagation();
+  res.onchange = () => { const m = membros.get(id); if (m?.conn.open) { m.minhaAltura = +res.value; m.conn.send({ t: 'quero', altura: m.minhaAltura }); } };
   const vol = b.querySelector('input'); vol.onclick = e => e.stopPropagation();
   vol.oninput = () => { v.volume = +vol.value; v.muted = false; icone(); };
   const cheia = () => document.fullscreenElement ? document.exitFullscreen() : b.requestFullscreen();
@@ -490,7 +510,8 @@ function atualizarBloco(b, id, nome, stream, foto) {
   b.classList.toggle('aovivo', !!stream);
 }
 function desenharPalco() {
-  if (!eu) return;
+  if (!eu || !codigo) return;
+  desenharPessoas();
   const palco = $('palco');
   if (!meuBloco || meuBloco.dataset.id !== eu.id) { meuBloco?.remove(); meuBloco = criarBloco(eu.id, true); meuBloco.dataset.id = eu.id; }
   atualizarBloco(meuBloco, eu.id, eu.nome + ' (você)', meu.stream, eu.foto);
@@ -499,6 +520,14 @@ function desenharPalco() {
     m.bloco ??= criarBloco(m.id, false);
     atualizarBloco(m.bloco, m.id, m.conn.open ? m.nome || 'Amigo' : 'Conectando...', m.stream || null, m.foto);
     if (!m.bloco.isConnected) palco.append(m.bloco);
+    // Opcoes ate o limite de quem esta transmitindo
+    const sel = m.bloco.querySelector('.resolucao'), lim = m.limite || 1080;
+    if (sel.dataset.lim !== String(lim)) {
+      sel.dataset.lim = lim;
+      sel.replaceChildren(new Option(`Máxima (${lim}p)`, 0), ...[1440, 1080, 720, 480, 360].filter(a => a < lim).map(a => new Option(a + 'p', a)));
+      if (m.minhaAltura >= lim) m.minhaAltura = 0;
+      sel.value = m.minhaAltura || 0;
+    }
   }
   const vivos = [eu.id, ...membros.keys()].filter(i => i === eu.id ? meu.stream : membros.get(i).stream);
   if (!vivos.includes(focoId)) focoId = vivos[0] || null;
@@ -508,7 +537,6 @@ function desenharPalco() {
   membros.forEach(m => m.bloco.classList.toggle('grande', focoId === m.id));
   palco.classList.toggle('foco', !!focoId); palco.classList.toggle('so', membros.size === 0);
   palco.style.setProperty('--col', Math.ceil(Math.sqrt(vistos.size)));
-  $('sairSala').hidden = membros.size === 0;
   $('trocarTela').hidden = $('abrirAjustes').hidden = !meu.stream;
   if (!meu.stream && !$('ajustes').hidden) mostrarAjustes(false);
   const t = $('transmitir');
@@ -556,7 +584,7 @@ async function abrirEscolha() {
 $('transmitir').onclick = () => meu.stream ? pararTransmissao() : abrirEscolha();
 $('trocarTela').onclick = abrirEscolha;
 $('qualidade').append(...QUALIDADES.map(([q, nome]) => new Option(nome, q)));
-$('qualidade').onchange = () => { qualidade = $('qualidade').value; localStorage.setItem('qualidade', qualidade); };
+$('qualidade').onchange = () => { qualidade = $('qualidade').value; localStorage.setItem('qualidade2', qualidade); };
 $('comecar').onclick = async () => {
   const f = escolhida; if (!f) return;
   $('comecar').disabled = true; $('dlgTela').close();
@@ -565,12 +593,11 @@ $('comecar').onclick = async () => {
 
 /* ---------- Convites ---------- */
 const SITE_PADRAO = 'https://popgula.github.io/tela-canja/';
-const site = () => canja.site || localStorage.getItem('site') || SITE_PADRAO;
-const link = () => (site() ? site() + '#entrar/' : 'telacanja://entrar/') + codigo;
+const link = () => (canja.site || SITE_PADRAO) + '#entrar/' + codigo;
 let oculto = localStorage.getItem('codigoOculto') === '1';
 $('olho').onclick = () => { oculto = !oculto; localStorage.setItem('codigoOculto', oculto ? '1' : '0'); mostrarCodigo(); };
 function mostrarCodigo() {
-  const t = !codigo ? 'entrando...' : oculto ? '••••-••••-••••' : codigo;
+  const t = !codigo ? '' : oculto ? '••••-••••-••••' : codigo;
   $('textoCodigo').textContent = $('meuCodigo').textContent = t;
   $('olho').querySelector('use').setAttribute('href', oculto ? '#i-olho-fechado' : '#i-olho');
   $('olho').title = oculto ? 'Mostrar código' : 'Esconder código'; $('olho').setAttribute('aria-label', $('olho').title);
@@ -587,48 +614,45 @@ async function copiar(texto, botao) {
 $('codigo').onclick = () => copiar(codigo);
 $('copiarCodigo').onclick = () => copiar(codigo, $('copiarCodigo'));
 $('copiar').onclick = () => copiar(link(), $('copiar'));
-$('convidar').onclick = () => { mostrarCodigo(); $('formSite').hidden = true; $('site').value = localStorage.getItem('site') || ''; $('erroSite').textContent = ''; $('dlgConvite').showModal(); };
-$('formSite').onsubmit = e => {
-  e.preventDefault(); $('erroSite').textContent = '';
-  const t = $('site').value.trim();
-  if (!t) localStorage.removeItem('site');
-  else {
-    let u; try { u = new URL(/^\w+:\/\//.test(t) ? t : 'https://' + t); } catch {}
-    if (u?.protocol !== 'https:' || !u.hostname.includes('.')) { $('erroSite').textContent = 'Use o endereço completo do site, começando com https://'; return; }
-    localStorage.setItem('site', u.origin + u.pathname);
-  }
-  mostrarCodigo(); avisar(t ? 'Pronto. Agora o link é clicável.' : 'Endereço removido.');
-};
-// No site, quem chega por um link escolhe entre o navegador e o app instalado
-function receberConvite(id) {
-  if (canja.site) {
-    $('codigoRecebido').textContent = id; $('abrirApp').href = 'telacanja://entrar/' + id;
-    $('ficarAqui').onclick = () => { $('dlgAbrir').close(); if (eu) entrarNaSala(id); else { convitePendente = id; $('nome').focus(); } };
-    $('dlgAbrir').showModal();
-  } else if (eu) entrarNaSala(id); else convitePendente = id;
-}
-$('abrirEntrar').onclick = () => { $('formEntrar').reset(); $('erroEntrar').textContent = ''; $('dlgEntrar').showModal(); };
+$('convidar').onclick = () => { mostrarCodigo(); $('dlgConvite').showModal(); };
 $('formEntrar').onsubmit = e => {
   e.preventDefault();
-  const id = lerConvite($('linkRecebido').value);
-  if (!id) { $('erroEntrar').textContent = 'Isso não parece um código. Ele tem 12 letras, como kasj-qwen-asdf.'; return; }
-  $('dlgEntrar').close(); entrarNaSala(id);
+  const c = lerConvite($('linkRecebido').value);
+  if (!c) return erroInicio('Isso não parece um código. Ele tem 12 letras, como kasj-qwen-asdf.');
+  entrarNaSala(c);
 };
+// Convite aberto por link: para na pagina inicial, com o codigo pronto, e a pessoa decide entrar
+function convidado(c) {
+  document.querySelector('.cartao').classList.toggle('convidado', !!c);
+  document.querySelector('[for=linkRecebido]').textContent = c ? 'Você foi convidado para esta sala' : 'Já tem um código?';
+  $('abrirApp').hidden = !c || !canja.site;
+  if (c) { $('linkRecebido').value = c; $('abrirApp').href = 'telacanja://entrar/' + c; $('erroEntrar').textContent = ''; (eu?.nome ? $('botaoEntrar') : $('nome')).focus(); }
+}
+function receberConvite(c) {
+  if (!codigo) return convidado(c);
+  if (c !== codigo) avisar('Você recebeu um convite para outra sala.', { nome: 'Trocar de sala', fazer: async () => { await sairDaSala(); entrarNaSala(c); } });
+}
 canja.aoConvidar(receberConvite);
 async function verColado() {
-  if (!eu) return;
-  const id = await canja.conviteColado();
-  if (!id || id === ultimoColado || id === eu.id || id === codigo || membros.has(id)) return;
-  ultimoColado = id;
-  avisar('Você copiou um convite.', { nome: 'Entrar na sala', fazer: () => entrarNaSala(id) });
+  if (!eu || codigo || $('linkRecebido').value) return;
+  const c = await canja.conviteColado();
+  if (!c || c === ultimoColado) return;
+  ultimoColado = c; convidado(c);
+  document.querySelector('[for=linkRecebido]').textContent = 'Você copiou este código';
 }
 window.addEventListener('focus', verColado);
+async function verVersao() {
+  const v = await canja.versaoNova?.();
+  if (!v) return;
+  const a = $('baixarApp'); a.querySelector('span').textContent = 'Baixar a versão ' + v; a.hidden = false;
+  a.onclick = e => { e.preventDefault(); canja.baixarVersao(); };
+}
 
 (async () => {
   const c = await canja.config();
   if (c.servidor) { const u = new URL(c.servidor); servidor = { host: u.hostname, port: +u.port, path: '/', secure: false, config: { iceServers: [] } }; }
-  if (c.convite) receberConvite(c.convite);
-  const { conta, temConta } = await canja.contaAtual();
-  if (conta) { iniciar(conta); verColado(); }
-  else { modoAcesso(!temConta); $('acesso').hidden = false; $('nome').focus(); }
+  if (canja.web) $('baixarApp').hidden = false; else verVersao();
+  const perfil = await canja.lerPerfil();
+  iniciar(perfil); if (!eu.nome) $('nome').focus();
+  if (c.convite) receberConvite(c.convite); else verColado();
 })();

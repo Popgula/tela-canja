@@ -1,0 +1,32 @@
+name: Instalador do Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  instalador:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "v=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "nova=nao" >> "$GITHUB_OUTPUT"; else echo "nova=sim" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.v.outputs.nova == 'sim'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.v.outputs.nova == 'sim'
+        name: Montar e publicar
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq nsis unzip
+          npm ci
+          E=$(node -p "require('electron/package.json').version"); mkdir -p baixado
+          curl -fsSL -o baixado/e.zip "https://github.com/electron/electron/releases/download/v$E/electron-v$E-win32-x64.zip"
+          curl -fsSL "https://github.com/electron/electron/releases/download/v$E/SHASUMS256.txt" | grep "electron-v$E-win32-x64.zip" | awk '{print $1"  baixado/e.zip"}' | sha256sum -c
+          bash empacotar.sh
+          cp "saida/Instalar Tela Canja.exe" Instalar-Tela-Canja.exe
+          gh release create "v${{ steps.v.outputs.v }}" Instalar-Tela-Canja.exe --title "Tela Canja ${{ steps.v.outputs.v }}" --notes "Baixe Instalar-Tela-Canja.exe e abra. Se o Windows avisar que o editor é desconhecido, clique em Mais informações e em Executar assim mesmo."

@@ -8,6 +8,7 @@
 </head>
 <body>
 <svg hidden>
+  <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11m-4.500-4.500L12 15l4.500-4.500M5 19.500h14"/></symbol>
   <symbol id="i-olho" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-olho-fechado" viewBox="0 0 24 24"><path d="M3 10c2 3 5.200 4.800 9 4.800s7-1.800 9-4.800M12 14.800V18M6.800 13.500L5 16.300M17.200 13.500l1.800 2.800"/></symbol>
   <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8.500" y="8.500" width="11.500" height="11.500" rx="3"/><path d="M15.500 5.500A2.500 2.500 0 0 0 13 4H6.500A2.500 2.500 0 0 0 4 6.500V13a2.500 2.500 0 0 0 1.500 2.500"/></symbol>
@@ -25,17 +26,26 @@
 
 <div class="barra"><img src="icone.png" alt="" width="18" height="18"><span>Tela Canja</span></div>
 
-<section id="acesso" class="acesso" hidden>
-  <form id="formAcesso" class="cartao">
-    <img src="icone.png" alt="" width="64" height="64">
-    <h1 id="tituloAcesso">Crie sua conta</h1>
-    <p id="textoAcesso"></p>
-    <label>Nome<input id="nome" maxlength="24" autocomplete="off" spellcheck="false" required></label>
-    <label>Senha<input id="senha" type="password" autocomplete="off" required></label>
-    <p id="erroAcesso" class="erro" role="alert"></p>
-    <button class="principal" id="botaoAcesso">Criar conta</button>
-    <button type="button" class="texto" id="trocarAcesso"></button>
-  </form>
+<section id="inicio" class="inicio" hidden>
+  <a id="baixarApp" class="pilula" href="https://github.com/Popgula/tela-canja/releases/latest/download/Instalar-Tela-Canja.exe" hidden><svg><use href="#i-baixar"/></svg><span>Baixar para Windows</span></a>
+  <div class="cartao">
+    <h1>Mostre sua tela para os amigos</h1>
+    <p>Crie uma sala e mande o link. Só entra quem tiver o link ou o código.</p>
+    <label for="nome">Seu nome</label>
+    <div class="nomeFoto">
+      <button type="button" class="perfil" data-perfil title="Trocar foto" aria-label="Trocar foto"><span class="avatar" id="avatarInicio"></span></button>
+      <input id="nome" maxlength="24" placeholder="Como quer ser chamado?" autocomplete="off" spellcheck="false">
+    </div>
+    <p id="erroNome" class="erro" role="alert"></p>
+    <button class="principal largo-total" id="criarSala">Criar sala</button>
+    <form id="formEntrar" class="entrar">
+      <label for="linkRecebido">Já tem um código?</label>
+      <div class="link"><input id="linkRecebido" placeholder="kasj-qwen-asdf" autocomplete="off" spellcheck="false"><button id="botaoEntrar">Entrar na sala</button></div>
+      <p id="erroEntrar" class="erro" role="alert"></p>
+      <a id="abrirApp" hidden>Abrir no aplicativo instalado</a>
+    </form>
+  </div>
+  <small id="situacaoInicio" role="status"></small>
 </section>
 
 <div id="app" class="app" hidden>
@@ -43,15 +53,12 @@
     <section class="sala" aria-labelledby="tituloSala">
       <div class="linhaSala"><h2 id="tituloSala">Código da sala</h2><button class="icone" id="olho"><svg><use href="#i-olho"/></svg></button></div>
       <button id="codigo" class="codigo" title="Copiar código"><span id="textoCodigo">...</span><svg><use href="#i-copiar"/></svg></button>
-      <button class="suave" id="abrirEntrar">Entrar com um código</button>
     </section>
-    <h2>Amigos</h2>
-    <ul id="amigos"></ul>
-    <p id="semAmigos" class="vazio">Quem entrar com você pelo convite aparece aqui.</p>
+    <h2>Na sala</h2>
+    <ul id="pessoas"></ul>
     <div class="eu">
-      <button class="perfil" id="abrirPerfil" title="Editar perfil"><span class="avatar" id="meuAvatar"></span>
+      <button class="perfil" data-perfil title="Editar perfil"><span class="avatar" id="meuAvatar"></span>
       <span class="quem"><strong id="meuNome"></strong><small id="situacao" role="status"></small></span></button>
-      <button class="icone" id="sairConta" title="Sair da conta" aria-label="Sair da conta"><svg><use href="#i-sair"/></svg></button>
     </div>
   </aside>
   <main>
@@ -61,7 +68,7 @@
       <button id="transmitir" class="principal"><svg><use href="#i-tela"/></svg><span>Transmitir</span></button>
       <button id="trocarTela" hidden><svg><use href="#i-trocar"/></svg><span>Trocar tela</span></button>
       <button id="abrirAjustes" aria-expanded="false" hidden><svg><use href="#i-ajuste"/></svg><span>Qualidade</span></button>
-      <button id="sairSala" class="perigo" hidden><svg><use href="#i-sair"/></svg><span>Sair da sala</span></button>
+      <button id="sairSala" class="perigo"><svg><use href="#i-sair"/></svg><span>Sair da sala</span></button>
       <div id="ajustes" class="ajustes" hidden>
         <h2 id="tituloAjustes">Qualidade da transmissão</h2>
         <div id="opcoes" role="radiogroup" aria-labelledby="tituloAjustes"></div>
@@ -92,27 +99,6 @@
   <p>Mande o código ou o link. Vocês dois precisam estar com o Tela Canja aberto, instalado ou no navegador.</p>
   <div class="link"><output id="meuCodigo"></output><button class="principal" id="copiarCodigo">Copiar código</button></div>
   <div class="link"><output id="meuLink"></output><button id="copiar">Copiar link</button></div>
-  <form id="formSite">
-    <p class="dica">Este link só abre em quem tem o app instalado e não fica clicável no WhatsApp nem no Discord. Para ter um link clicável, coloque aqui o endereço do seu site do Tela Canja.</p>
-    <label>Endereço do site<input id="site" placeholder="https://seusite.netlify.app" autocomplete="off" spellcheck="false"></label>
-    <p id="erroSite" class="erro" role="alert"></p>
-    <button>Salvar endereço</button>
-  </form>
-</dialog>
-
-<dialog id="dlgEntrar">
-  <header><h2>Entrar com um código</h2><button class="icone" data-fechar aria-label="Fechar"><svg><use href="#i-x"/></svg></button></header>
-  <form id="formEntrar">
-    <label>Código ou link<input id="linkRecebido" placeholder="kasj-qwen-asdf" autocomplete="off" spellcheck="false"></label>
-    <p id="erroEntrar" class="erro" role="alert"></p>
-    <button class="principal">Entrar</button>
-  </form>
-</dialog>
-
-<dialog id="dlgAbrir">
-  <header><h2>Você recebeu um convite</h2><button class="icone" data-fechar aria-label="Fechar"><svg><use href="#i-x"/></svg></button></header>
-  <p>Sala <strong id="codigoRecebido"></strong></p>
-  <div class="opcoesAbrir"><button class="principal" id="ficarAqui">Entrar pelo navegador</button><a id="abrirApp">Abrir no aplicativo instalado</a></div>
 </dialog>
 
 <dialog id="dlgPerfil">
