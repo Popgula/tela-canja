@@ -1,0 +1,17 @@
+name: Teste de som no Windows
+on:
+  push:
+    paths: ['native/**', 'app/bin/**', 'test/**', '.github/workflows/teste-som.yml']
+permissions:
+  contents: read
+jobs:
+  som:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: LABSN/sound-ci-helpers@v1
+      - shell: bash
+        run: |
+          g++ -O1 -static test/tom.cpp -o tom.exe -lwinmm
+          python test/som_windows.py

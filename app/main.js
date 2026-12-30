@@ -91,16 +91,15 @@ ipcMain.handle('fontes', async () => {
     icone: f.appIcon && !f.appIcon.isEmpty() ? f.appIcon.toDataURL() : null
   }));
 });
-ipcMain.handle('fonte:escolher', (_e, id, nome, comSistema) => {
+ipcMain.handle('fonte:escolher', (_e, id, nome) => {
   fonteEscolhida = { video: { id: String(id), name: String(nome) } };
-  if (comSistema && String(id).startsWith('screen') && process.platform === 'win32') fonteEscolhida.audio = 'loopback';
 });
 ipcMain.handle('fonte:proteger', (_e, id) => {
   // Ao mostrar a tela inteira, esconde o proprio aplicativo da captura (evita o efeito de espelho infinito)
   win.setContentProtection(String(id).startsWith('screen'));
 });
 
-/* ---------- Som: janela = so o programa dela; tela inteira = o computador, menos este aplicativo ---------- */
+/* ---------- Som: janela = so o programa dela; tela inteira = todos os programas, menos este e o Discord ---------- */
 function pararSom() {
   if (!ajudante) return;
   const a = ajudante; ajudante = null;
@@ -117,7 +116,7 @@ function comandoSom(alvo) {
 ipcMain.handle('som:iniciar', (_e, id) => new Promise(ok => {
   pararSom();
   const [tipo, janela] = String(id).split(':');
-  const alvo = tipo === 'screen' ? ['--exceto', String(process.pid)] : /^\d+$/.test(janela) ? [janela] : null;
+  const alvo = tipo === 'screen' ? ['--tudo-menos', String(process.pid), 'discord', 'vesktop'] : /^\d+$/.test(janela) ? [janela] : null;
   const cmd = alvo && comandoSom(alvo);
   if (!cmd) return ok({ erro: 'indisponivel' });
   const p = spawn(cmd[0], cmd[1], { windowsHide: true });

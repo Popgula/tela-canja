@@ -376,14 +376,7 @@ async function somDaFonte(fonte) {
   const r = await canja.iniciarSom(fonte.id);
   if (!r.erro) return true;
   console.warn('som', r.erro); soltarEntrada();
-  if (fonte.tipo !== 'tela') return false;
-  try { // plano B da tela inteira: som completo do computador
-    await canja.escolherFonte(fonte.id, fonte.nome, true);
-    const s = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true });
-    s.getVideoTracks().forEach(t => t.stop());
-    if (!s.getAudioTracks()[0]) return false;
-    entrarTrilha(s.getAudioTracks()[0]); return true;
-  } catch { return false; }
+  return false;
 }
 
 // Serve para comecar e para trocar de tela sem derrubar quem esta assistindo
@@ -393,7 +386,7 @@ async function comecar(fonte, q, comSom) {
   try {
     if (canja.web) nova = await canja.capturar(limites(q));
     else {
-      await canja.escolherFonte(fonte.id, fonte.nome, false);
+      await canja.escolherFonte(fonte.id, fonte.nome);
       nova = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: limites(q) });
     }
   } catch (e) {
@@ -567,7 +560,7 @@ function desenharFontes() {
 function trocarTipo(novo) {
   tipo = novo; escolhida = null; $('comecar').disabled = true;
   document.querySelectorAll('.abas button').forEach(b => b.setAttribute('aria-selected', b.dataset.tipo === tipo));
-  $('textoSom').textContent = tipo === 'janela' ? 'Som só desta janela' : 'Som do computador';
+  $('textoSom').textContent = tipo === 'janela' ? 'Som só desta janela' : 'Som do computador, sem o Discord';
 }
 document.querySelectorAll('.abas button').forEach(b => b.onclick = () => { trocarTipo(b.dataset.tipo); if (fontes.length) desenharFontes(); });
 async function abrirEscolha() {
